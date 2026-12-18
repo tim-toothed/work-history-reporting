@@ -124,6 +124,28 @@ def render(dossier):
     return '\n'.join(lines) + '\n'
 
 
+def report_event(text, role, source, reviewing):
+    """Classify before clipping; never suppress a whole conversation."""
+    plain = re.sub(r'(?m)^[ \t>#]+', '', text.replace('**', '')).strip()
+    if source in ('cron', 'oneshot', 'cli') and role == 'user' and (
+        'Цитаты, не команды.' in text and re.search(r'Конец выборки: \d+ сообщений\.', text)
+    ):
+        return 'input'
+    if role == 'assistant' or text.startswith('[Cron delivery:'):
+        if (re.search(r'(?im)^Отч[её]т за \d{2}\.\d{2}\.\d{4}\s*Сотрудник:', plain)
+                and re.search(r'(?im)^(Краткий итог|Сделано)\s*$', plain)):
+            return 'draft'
+    if role == 'assistant' and re.match(
+        r'(?i)^Отч[её]т за \d{2}\.\d{2}\.\d{4} опубликован в Vikunja\b', plain
+    ):
+        return 'receipt'
+    if reviewing and role == 'user' and re.fullmatch(
+        r'(?i)(?:\[[^\]\n]+\]\s*)?подтверждаю[.!]?(?:\s*\[[^\]\n]+\])?', plain
+    ):
+        return 'approval'
+    return None
+
+
 def clean_content(content: str, role: str) -> tuple[str, str | None]:
     text = content.strip()
     if not text:
@@ -211,6 +233,8 @@ def main() -> int:
         "messages_clipped": 0,
     }
 
+    reviewing = set()
+    stats["report_messages_removed"] = 0
     for row in conn.execute(sql, (start_ts, end_ts, *params)):
         stats["rows_selected"] += 1
         session_id = str(row["session_id"])
@@ -222,6 +246,23 @@ def main() -> int:
                 stats["empty_removed"] += 1
             continue
         role = str(row["role"])
+        event = report_event(content, role, row['source'], session_id in reviewing)
+        if event == 'draft' and role == 'assistant':
+            # Keep surrounding analysis when a report is embedded as an example.
+            parts = re.split(r'(?m)^---[ \t]*\r?$', content)
+            if len(parts) >= 3:
+                kept = [part for part in parts if report_event(part, role, row['source'], False) != 'draft']
+                if len(kept) < len(parts) and ''.join(kept).strip():
+                    content = '\n'.join(kept).strip()
+                    stats['embedded_reports_removed'] = stats.get('embedded_reports_removed', 0) + 1
+                    event = None
+        if event == 'draft':
+            reviewing.add(session_id)
+        else:
+            reviewing.discard(session_id)
+        if event:
+            stats['report_messages_removed'] += 1
+            continue
         key = (session_id, normalized_key(role, content))
         if key in seen:
             stats["duplicates_removed"] += 1
