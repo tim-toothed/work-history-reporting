@@ -1,7 +1,7 @@
 ---
 name: work-history-reporting
 description: "Use when setting up work reports or reviewing work history."
-version: 0.4.3
+version: 0.4.4
 author: tim-toothed
 license: MIT
 platforms: [linux, macos, windows]

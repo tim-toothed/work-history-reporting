@@ -71,21 +71,22 @@ def scope_filter(path, extra_sessions):
     return ' AND '.join(clauses) or '1', params, rules
 
 
-# Match complete Hermes annotations only. Keep quoted prose and unmatched tails.
-GUIDANCE = (
-    ("binary file, not inlined as text.", "Use your tools to work with it (read or convert it, extract its text, or view/render it as needed); do not tell the user the file type is unsupported."),
-    ("too large to inline safely.", "Use read_file with a narrow line range, search_files, or terminal/code tools to inspect only the relevant parts; do not load the entire file into context."),
-    ("not previewed: raw access would cancel SQLite's POSIX locks.", "Do not open this file directly while its database connection is live."),
-)
-ATTACHMENT = re.compile(
-    r"📎 @file:([^\r\n]+?) (\([^\r\n]+?\)) — (?:" + '|'.join(
-        re.escape(reason) + r" It is available on disk at `[^`\r\n]+`\. " + re.escape(hint)
-        for reason, hint in GUIDANCE) + ')')
-
-
-def attachment_label(match):
-    name = match[1].replace('\\', '/').rsplit('/', 1)[-1]
-    return f"📎 {name} {match[2]}"
+def clean_attachments(text):
+    body, marker, context = text.partition('\n--- Attached Context ---\n')
+    if not marker or '@file:' not in body:
+        return text
+    lines = context.split('\n')
+    for i, line in enumerate(lines):
+        if not line.startswith('📎 @file:'):
+            continue
+        label, sep, note = line.partition(') — ')
+        label += ')'
+        path, paren, details = label.removeprefix('📎 @file:').rpartition(' (')
+        if (sep and paren and details.endswith(')') and path and '@file:' + path in body
+                and 'It is available on disk at `' in note):
+            name = path.replace('\\', '/').rsplit('/', 1)[-1]
+            lines[i] = f'📎 {name} ({details}'
+    return body + marker + '\n'.join(lines)
 
 
 def brief(text, human):
@@ -156,7 +157,7 @@ def clean_content(content: str, role: str) -> tuple[str, str | None]:
     if role == 'user':
         if text.startswith('[OUT-OF-BAND USER MESSAGE — ') and text.endswith('[/OUT-OF-BAND USER MESSAGE]'):
             text = text.partition(']\n')[2].removesuffix('[/OUT-OF-BAND USER MESSAGE]').strip() or text
-        text = ATTACHMENT.sub(attachment_label, text)
+        text = clean_attachments(text.replace('\r\n', '\n'))
         text = re.sub(r'(?m)^\[User sent audio: [^\r\n]*[\\/]native-inputs[\\/][^\r\n]+\]$', '', text).strip()
     if not text:
         return "", "memory_context_only"

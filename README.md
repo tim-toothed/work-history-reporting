@@ -12,7 +12,7 @@ hermes skills install tim-toothed/work-history-reporting/
 hermes skills update work-history-reporting
 ```
 
-Use the existing category during migration and back up local edits first. Review any scan findings before proceeding. In 0.4.3 the collector matches generated attachment guidance for removal and the optional publisher reads `VIKUNJA_API_TOKEN` for the configured Vikunja server. Hermes may require explicit approval (`--force`) for these community skill findings. Recheck the diff before approving updates. Keep profile settings and credentials outside the skill directory.
+Use the existing category during migration and back up local edits first. Review any scan findings before proceeding. The collector uses the Hermes `--- Attached Context ---` boundary. The optional publisher reads `VIKUNJA_API_TOKEN` from the environment for the configured Vikunja server. Keep profile settings and credentials outside the skill directory.
 
 Use Python 3.10+ with `Europe/Moscow` timezone data (`tzdata` on systems without an IANA database).
 
