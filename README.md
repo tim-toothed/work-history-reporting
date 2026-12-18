@@ -4,14 +4,17 @@ A Hermes Agent skill for drafting Russian-language work reports from local sessi
 
 ## Install
 
-Clone the repository with an account that has access:
+Install the complete bundle in the active profile. Keep the trailing slash: the skill lives at the repository root.
 
 ```sh
-gh repo clone tim-toothed/work-history-reporting
-cd work-history-reporting
+hermes skills inspect tim-toothed/work-history-reporting/
+hermes skills install tim-toothed/work-history-reporting/
+hermes skills update work-history-reporting
 ```
 
-Copy `SKILL.md`, `scripts/` and `references/` together into `skills/work-history-reporting/` under the active Hermes profile. If the profile already has this skill under a category, update that copy instead. Use Python 3.10+ with `Europe/Moscow` timezone data (`tzdata` on systems without an IANA database).
+Use the existing category during migration and back up local edits first. Review any scan findings before proceeding. In 0.4.3 the collector matches generated attachment guidance for removal and the optional publisher reads `VIKUNJA_API_TOKEN` for the configured Vikunja server. Hermes may require explicit approval (`--force`) for these community skill findings. Recheck the diff before approving updates. Keep profile settings and credentials outside the skill directory.
+
+Use Python 3.10+ with `Europe/Moscow` timezone data (`tzdata` on systems without an IANA database).
 
 ## Check the records before scheduling
 
