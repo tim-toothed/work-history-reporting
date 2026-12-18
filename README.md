@@ -1,0 +1,47 @@
+# Work History Reporting
+
+A Hermes Agent skill for drafting Russian-language work reports from local session history. It groups related conversations by outcome and distinguishes completed work from plans, corrections and rollbacks.
+
+## Install
+
+Clone the repository with an account that has access:
+
+```sh
+gh repo clone tim-toothed/work-history-reporting
+cd work-history-reporting
+```
+
+Copy `SKILL.md`, `scripts/` and `references/` together into `skills/work-history-reporting/` under the active Hermes profile. If the profile already has this skill under a category, update that copy instead. Use Python 3.10+ with `Europe/Moscow` timezone data (`tzdata` on systems without an IANA database).
+
+## Check the records before scheduling
+
+**By default the collector reads all sessions in the profile**, including private chats and automated jobs. Review exclusions before sharing a draft or passing records to a model. Put `work-history-reporting.json` beside `state.db`, outside this checkout. Replace the example identifiers with strings from the profile:
+
+```json
+{
+  "exclude": [
+    {"session_id": "example-session"},
+    {"source": "telegram", "chat_id": "example-chat", "thread_id": "example-topic"}
+  ]
+}
+```
+
+Omit `thread_id` to exclude a whole chat. Set `HERMES_HOME` to the intended profile and run this in a private terminal:
+
+```sh
+python -X utf8 -B scripts/collect_daily_evidence.py --report-date 2026-12-17
+```
+
+This reads SQLite in read-only mode. The example covers 17:50 on December 16 up to, but excluding, 17:50 on December 17, Moscow time. The output contains names and message excerpts. Keep it local. For a longer record, pass `--full-output` with a private JSON path outside the repository. The collector does not call a model or publish anything.
+
+## Daily reports
+
+Ask Hermes: **Настрой отчёты по работе**. Choose the employee, destination and exclusions. Start with drafts only to check attribution, especially in shared chats.
+
+[Daily setup](references/daily-setup.md) describes the 17:50 draft and a separate scheduled publication step. When daily publication is enabled, explicit confirmation can publish the report early. At 20:30 Moscow time the latest complete draft is finalized even if the employee objected or edits are pending. Installing the skill alone creates no jobs.
+
+[Publishing to Vikunja](references/daily-vikunja-delivery.md) requires an existing dated task, `VIKUNJA_URL` and `VIKUNJA_API_TOKEN`. Keep credentials in the runtime environment. The publisher supports `--dry-run` for read-only checks.
+
+## Credits
+
+Maintained by [Timur Sharifullin](https://github.com/tim-toothed). The original skill metadata credits Hermes Curator. [MIT license](LICENSE).
